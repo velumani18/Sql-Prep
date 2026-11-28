@@ -1,19 +1,9 @@
-from typing import Dict, List, Optional
-from app.engine.types import TestCase
+import json
+from pathlib import Path
+from typing import List, Optional
+
 from app.question_bank.models import BankQuestion
 from app.repositories.question_repo import Question
-
-# Import all 10 topics
-from app.question_bank.topic_01_select import TOPIC_01_QUESTIONS
-from app.question_bank.topic_02_where import TOPIC_02_QUESTIONS
-from app.question_bank.topic_03_logical import TOPIC_03_QUESTIONS
-from app.question_bank.topic_04_order_limit import TOPIC_04_QUESTIONS
-from app.question_bank.topic_05_aggregations import TOPIC_05_QUESTIONS
-from app.question_bank.topic_06_group_by import TOPIC_06_QUESTIONS
-from app.question_bank.topic_07_case_coalesce import TOPIC_07_QUESTIONS
-from app.question_bank.topic_08_inner_join import TOPIC_08_QUESTIONS
-from app.question_bank.topic_09_left_join import TOPIC_09_QUESTIONS
-from app.question_bank.topic_10_multi_self_joins import TOPIC_10_QUESTIONS
 
 
 TOPIC_ID_TO_SLUG = {
@@ -32,59 +22,71 @@ TOPIC_ID_TO_SLUG = {
 
 class QuestionBankRegistry:
     """
-    Central repository and index for the 70-question SQL question bank.
-    Provides fast lookup by ID, slug, topic, difficulty, and database.
+    JSON-backed question bank registry. questions.json is the single source of truth.
     """
 
     def __init__(self):
-        self._all_questions: List[BankQuestion] = (
-            TOPIC_01_QUESTIONS
-            + TOPIC_02_QUESTIONS
-            + TOPIC_03_QUESTIONS
-            + TOPIC_04_QUESTIONS
-            + TOPIC_05_QUESTIONS
-            + TOPIC_06_QUESTIONS
-            + TOPIC_07_QUESTIONS
-            + TOPIC_08_QUESTIONS
-            + TOPIC_09_QUESTIONS
-            + TOPIC_10_QUESTIONS
-        )
+        self._all_questions: List[BankQuestion] = []
+        self._questions_by_id = {}
+        self._questions_by_slug = {}
+        self._load()
 
-        self._questions_by_id: Dict[str, BankQuestion] = {}
-        self._questions_by_slug: Dict[str, BankQuestion] = {}
+    def _load(self) -> None:
+        data_path = Path(__file__).with_name("questions.json")
+        if not data_path.exists():
+            raise FileNotFoundError(f"Question bank JSON not found: {data_path}")
 
-        for q in self._all_questions:
-            self._questions_by_id[q.id] = q
-            self._questions_by_slug[q.slug] = q
+        with data_path.open("r", encoding="utf-8") as f:
+            raw = json.load(f)
+
+        if not isinstance(raw, list):
+            raise ValueError("questions.json must contain a JSON array of questions")
+
+        questions: List[BankQuestion] = []
+        seen_ids = set()
+        seen_slugs = set()
+        for idx, item in enumerate(raw):
+            try:
+                q = BankQuestion.model_validate(item)
+            except Exception as e:
+                raise ValueError(f"Invalid question at index {idx} ({item.get('id', 'unknown')}): {e}") from e
+            if q.id in seen_ids:
+                raise ValueError(f"Duplicate question id: {q.id}")
+            if q.slug in seen_slugs:
+                raise ValueError(f"Duplicate question slug: {q.slug}")
+            seen_ids.add(q.id)
+            seen_slugs.add(q.slug)
+            questions.append(q)
+
+        self._all_questions = questions
+        self._questions_by_id = {q.id: q for q in questions}
+        self._questions_by_slug = {q.slug: q for q in questions}
+
+    def reload(self) -> None:
+        self._load()
 
     def get_all(self) -> List[BankQuestion]:
-        """Returns all 70 questions in canonical sequence."""
-        return self._all_questions
+        return list(self._all_questions)
 
     def get_by_id(self, question_id: str) -> Optional[BankQuestion]:
-        """Finds question by ID or slug."""
         if question_id in self._questions_by_id:
             return self._questions_by_id[question_id]
         return self._questions_by_slug.get(question_id)
 
     def get_by_topic(self, topic_id: str) -> List[BankQuestion]:
-        """Returns all questions for a specific topic (e.g. 'top-01')."""
         return [q for q in self._all_questions if q.topic_id == topic_id]
 
     def get_by_difficulty(self, difficulty: str) -> List[BankQuestion]:
-        """Returns questions filtered by difficulty ('easy', 'medium', 'hard')."""
         diff_lower = difficulty.lower()
         return [q for q in self._all_questions if q.difficulty.lower() == diff_lower]
 
     def get_by_database(self, database_id: str) -> List[BankQuestion]:
-        """Returns questions querying a specific synthetic database."""
         return [q for q in self._all_questions if q.database_id == database_id]
 
+    def get_interview_questions(self) -> List[BankQuestion]:
+        return [q for q in self._all_questions if bool(getattr(q, "is_interview", False))]
+
     def to_question_model(self, bank_q: BankQuestion) -> Question:
-        """
-        Converts a BankQuestion into the core Question model required by
-        the execution engine's QueryEvaluator.
-        """
         topic_slug = TOPIC_ID_TO_SLUG.get(bank_q.topic_id, "select-distinct-projection")
         return Question(
             id=bank_q.id,

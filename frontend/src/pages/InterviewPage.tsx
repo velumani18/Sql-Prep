@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Briefcase,
@@ -6,33 +6,39 @@ import {
   CheckCircle2,
   Circle,
   Database,
-  ArrowRight,
   Filter,
-  Sparkles,
   Building2,
   Code2
 } from 'lucide-react';
 import { getInterviewQuestions } from '../services/questionService';
-import { mockInterviewQuestions, InterviewQuestionItem } from '../services/mockData';
+import type { InterviewQuestionItem } from '../services/mockData';
 import { Badge } from '../components/common/Badge';
 
 export const InterviewPage: React.FC = () => {
-  const [questions, setQuestions] = useState<InterviewQuestionItem[]>(mockInterviewQuestions);
+  const [questions, setQuestions] = useState<InterviewQuestionItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [difficultyFilter, setDifficultyFilter] = useState<'all' | 'easy' | 'medium' | 'hard'>('all');
   const [topicFilter, setTopicFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'solved' | 'unsolved'>('all');
   const [isLoading, setIsLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     setIsLoading(true);
+    setLoadError(null);
     getInterviewQuestions()
       .then((data) => setQuestions(data))
-      .catch((err) => console.error('Failed to load interview questions:', err))
+      .catch((err) => {
+        console.error('Failed to load interview questions:', err);
+        setLoadError('Failed to load interview questions. Please ensure the backend is running.');
+      })
       .finally(() => setIsLoading(false));
   }, []);
 
-  const topicsList = ['all', 'SELECT & Column Aliasing', 'WHERE & Comparison Operators', 'Logical Operators & Pattern Matching', 'ORDER BY, LIMIT, and Pagination', 'Aggregate Functions', 'GROUP BY & HAVING', 'CASE Expressions, COALESCE & Conditional Logic', 'INNER JOIN & Relational Navigation', 'LEFT JOIN & Handling Missing Data', 'Multi-Table Joins & Self Joins'];
+  const topicsList = useMemo(() => {
+    const topics = Array.from(new Set(questions.map((q) => q.topic).filter(Boolean)));
+    return ['all', ...topics];
+  }, [questions]);
 
   const filteredQuestions = questions.filter((q) => {
     // Search
@@ -173,7 +179,19 @@ export const InterviewPage: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-dark-800/80">
-              {filteredQuestions.length === 0 ? (
+              {isLoading ? (
+                <tr>
+                  <td colSpan={7} className="py-12 text-center text-dark-500">
+                    Loading interview questions...
+                  </td>
+                </tr>
+              ) : loadError ? (
+                <tr>
+                  <td colSpan={7} className="py-12 text-center text-rose-400">
+                    {loadError}
+                  </td>
+                </tr>
+              ) : filteredQuestions.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-dark-500">
                     No interview questions match your filter criteria.
