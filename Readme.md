@@ -44,40 +44,56 @@ Sql-Prep/
 ## Prerequisites
 
 - **Node.js** (LTS recommended) and **npm**
-- **Python 3.12+** (project includes a Python virtual environment folder in some setups; use your own venv if needed)
+- **Python 3.12+**
+- **Docker Desktop** (for PostgreSQL)
 
 ## Getting Started
 
 ### 1. Clone and open the project
 
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/velumani18/Sql-Prep
 cd Sql-Prep
 ```
 
-### 2. Run the backend (FastAPI)
+### 2. Configure environment variables
 
-From the project root:
+```powershell
+Copy-Item .env.example .env
+```
+
+Key variables:
+- `DATABASE_URL` - PostgreSQL connection for auth/progress/user data
+- `JWT_SECRET_KEY` - JWT signing secret (change in real use)
+- `VITE_API_BASE_URL` - frontend API base URL
+
+### 3. Start PostgreSQL (Docker)
+
+```powershell
+docker compose up -d
+```
+
+### 4. Run the backend (FastAPI)
 
 ```powershell
 cd backend
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+$env:PYTHONPATH='.'
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-The backend will be available at:
-
+Backend:
 - API: `http://localhost:8000`
-- Health check: `http://localhost:8000/health`
-- Swagger docs: `http://localhost:8000/docs`
+- Docs: `http://localhost:8000/docs`
+- Health: `http://localhost:8000/health`
 
-> **Note:** The backend uses SQLite by default for progress storage (`sqlforge_progress.db`). If `DATABASE_URL` is configured for PostgreSQL, it will attempt to use PostgreSQL and fall back to SQLite if unavailable.
+> **Storage split:** PostgreSQL stores user auth/progress data. SQL practice execution still uses isolated in-memory SQLite sandboxes.
 
-### 3. Run the frontend (React + Vite)
+### 5. Run the frontend (React + Vite)
 
-Open a new terminal from the project root:
+Open a new terminal:
 
 ```powershell
 cd frontend
@@ -85,7 +101,14 @@ npm install
 npm run dev
 ```
 
-The frontend will start on the Vite dev server (typically `http://localhost:5173`).
+Frontend: `http://localhost:5173` (default Vite).
+
+## Authentication
+
+- Signup: `/signup`
+- Login: `/login`
+- Auth API: `/api/auth/signup`, `/api/auth/login`, `/api/auth/me`, `/api/auth/logout`
+- Passwords are hashed and JWT bearer tokens are used for authenticated endpoints.
 
 ## Root Scripts
 
