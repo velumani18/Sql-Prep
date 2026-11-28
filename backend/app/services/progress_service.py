@@ -285,13 +285,17 @@ class ProgressService:
             return self.to_user_profile_dto(user, db)
 
     def _update_streak(self, db: Session, user: User) -> None:
-        """Maintains daily streak based on calendar date difference."""
+        """Maintains daily streak based on calendar date difference. Minimum streak is 1."""
         today = date.today()
         today_str = today.isoformat()
 
-        if not user.last_activity_date:
+        # Enforce floor of 1
+        if (user.streak_days or 0) < 1:
             user.streak_days = 1
-            user.longest_streak = max(user.longest_streak, 1)
+        if (user.longest_streak or 0) < user.streak_days:
+            user.longest_streak = user.streak_days
+
+        if not user.last_activity_date:
             user.last_activity_date = today_str
             return
 
@@ -303,17 +307,17 @@ class ProgressService:
         delta = (today - last_date).days
 
         if delta == 0:
-            # Already active today; streak maintained
-            pass
+            user.last_activity_date = today_str
         elif delta == 1:
-            # Active consecutive day; increment streak
-            user.streak_days += 1
+            user.streak_days = max(user.streak_days, 1) + 1
             user.longest_streak = max(user.longest_streak, user.streak_days)
             user.last_activity_date = today_str
         else:
-            # Missed a day or more; reset streak to 1
             user.streak_days = 1
             user.last_activity_date = today_str
+
+        if (user.longest_streak or 0) < user.streak_days:
+            user.longest_streak = user.streak_days
 
         # Check streak milestone badges
         for days, info in STREAK_MILESTONES.items():

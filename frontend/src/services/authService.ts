@@ -68,6 +68,15 @@ export const authService = {
     }
   },
 
+  async updateProfile(payload: { name?: string; email?: string; current_password?: string; new_password?: string }): Promise<User> {
+    const user = await apiRequest<User>('/auth/me', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+    localStorage.setItem(USER_KEY, JSON.stringify(user));
+    return user;
+  },
+
   getCachedUser(): User | null {
     const raw = localStorage.getItem(USER_KEY);
     if (!raw) return null;

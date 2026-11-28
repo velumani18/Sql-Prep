@@ -29,17 +29,30 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { progressService, ProgressSummary, BadgeInfo } from '../services/progressService';
+import { authService } from '../services/authService';
 import { Badge } from '../components/common/Badge';
 
 export const DashboardPage: React.FC = () => {
   const [summary, setSummary] = useState<ProgressSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'levels' | 'topics' | 'badges'>('levels');
+  const [showSettings, setShowSettings] = useState(false);
+  const [profileName, setProfileName] = useState('');
+  const [profileEmail, setProfileEmail] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [saveMsg, setSaveMsg] = useState<string | null>(null);
+  const [saveErr, setSaveErr] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const loadProgress = () => {
     setIsLoading(true);
     progressService.getSummary()
-      .then((data) => setSummary(data))
+      .then((data) => {
+        setSummary(data);
+        setProfileName(data.user.name);
+        setProfileEmail(data.user.email);
+      })
       .catch((err) => console.error('Failed to load dashboard progress:', err))
       .finally(() => setIsLoading(false));
   };
@@ -47,6 +60,35 @@ export const DashboardPage: React.FC = () => {
   useEffect(() => {
     loadProgress();
   }, []);
+
+  const handleProfileSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!summary) return;
+    setSaveErr(null);
+    setSaveMsg(null);
+    const payload: any = {};
+    if (profileName.trim() && profileName.trim() !== summary.user.name) payload.name = profileName.trim();
+    if (profileEmail.trim() && profileEmail.trim().toLowerCase() !== summary.user.email.toLowerCase()) payload.email = profileEmail.trim();
+    if (newPassword) payload.new_password = newPassword;
+    if (payload.email || payload.new_password) payload.current_password = currentPassword;
+
+    if (Object.keys(payload).length === 0) {
+      setSaveErr('No changes to save.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const updated = await authService.updateProfile(payload);
+      setSummary({ ...summary, user: { ...summary.user, ...updated } });
+      setSaveMsg('Profile updated.');
+      setCurrentPassword('');
+      setNewPassword('');
+    } catch (err: any) {
+      setSaveErr(err?.message || 'Failed to update profile.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const getBadgeIcon = (iconName: string) => {
     switch (iconName) {
@@ -123,8 +165,30 @@ export const DashboardPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Quick Actions */}
-            <div className="flex items-center gap-3">
+            {/* Quick Actions + Stats */}
+            <div className="flex flex-col items-end gap-3 shrink-0">
+              <button
+                onClick={() => { setShowSettings(!showSettings); setSaveErr(null); setSaveMsg(null); }}
+                className="text-xs px-3 py-1.5 rounded-md border border-dark-700 bg-dark-900 hover:bg-dark-800 text-dark-200"
+              >
+                {showSettings ? 'Close Settings' : 'Edit Profile'}
+              </button>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="bg-dark-950/60 border border-dark-800 p-3 rounded-xl text-center min-w-[100px]">
+                  <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-amber-400 mb-1">
+                    <Flame className="w-4 h-4 fill-amber-400/20" /> Streak
+                  </div>
+                  <div className="text-2xl font-bold font-mono text-white">{Math.max(user.streak_days, 1)}</div>
+                  <div className="text-[10px] text-dark-500 uppercase">Days</div>
+                </div>
+                <div className="bg-dark-950/60 border border-dark-800 p-3 rounded-xl text-center min-w-[100px]">
+                  <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-brand-400 mb-1">
+                    <Zap className="w-4 h-4 fill-brand-400/20" /> Total XP
+                  </div>
+                  <div className="text-2xl font-bold font-mono text-white">{user.xp}</div>
+                  <div className="text-[10px] text-dark-500 uppercase">Points</div>
+                </div>
+              </div>
               {summary.recommended_topic && (
                 <Link
                   to={summary.recommended_topic.lesson_url}
@@ -137,6 +201,32 @@ export const DashboardPage: React.FC = () => {
               )}
             </div>
           </div>
+
+          {showSettings && (
+            <form onSubmit={handleProfileSave} className="mt-6 relative z-10 border-t border-dark-800 pt-6 grid gap-4 sm:grid-cols-2">
+              <label className="block">
+                <span className="text-xs text-dark-400 mb-1 block">Name</span>
+                <input value={profileName} onChange={(e) => setProfileName(e.target.value)} className="w-full bg-dark-950 border border-dark-700 rounded-lg px-3 py-2 text-sm text-white" />
+              </label>
+              <label className="block">
+                <span className="text-xs text-dark-400 mb-1 block">Email</span>
+                <input type="email" value={profileEmail} onChange={(e) => setProfileEmail(e.target.value)} className="w-full bg-dark-950 border border-dark-700 rounded-lg px-3 py-2 text-sm text-white" />
+              </label>
+              <label className="block">
+                <span className="text-xs text-dark-400 mb-1 block">Current password (required for email/password change)</span>
+                <input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className="w-full bg-dark-950 border border-dark-700 rounded-lg px-3 py-2 text-sm text-white" />
+              </label>
+              <label className="block">
+                <span className="text-xs text-dark-400 mb-1 block">New password (optional)</span>
+                <input type="password" minLength={8} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="w-full bg-dark-950 border border-dark-700 rounded-lg px-3 py-2 text-sm text-white" />
+              </label>
+              <div className="sm:col-span-2 flex items-center gap-3">
+                <button disabled={saving} type="submit" className="px-4 py-2 rounded-lg bg-brand-500 text-dark-950 text-sm font-semibold disabled:opacity-60">{saving ? 'Saving...' : 'Save changes'}</button>
+                {saveMsg && <span className="text-xs text-emerald-400">{saveMsg}</span>}
+                {saveErr && <span className="text-xs text-rose-400">{saveErr}</span>}
+              </div>
+            </form>
+          )}
 
           <div className="absolute top-0 right-0 w-96 h-96 bg-brand-500/5 rounded-full blur-3xl pointer-events-none" />
         </div>
@@ -151,7 +241,7 @@ export const DashboardPage: React.FC = () => {
               <Flame className="w-4 h-4 text-amber-400" />
             </div>
             <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-extrabold text-white font-mono">{user.streak_days}</span>
+              <span className="text-3xl font-extrabold text-white font-mono">{Math.max(user.streak_days, 1)}</span>
               <span className="text-xs text-dark-400">days streak</span>
             </div>
             

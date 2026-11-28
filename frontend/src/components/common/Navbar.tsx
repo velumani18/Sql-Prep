@@ -100,7 +100,7 @@ export const Navbar: React.FC = () => {
             <>
               <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-500/10 border border-amber-500/20 text-xs font-semibold text-amber-400">
                 <Flame className="w-4 h-4 text-amber-400 fill-amber-400/20" />
-                <span>{user.streak_days}d</span>
+                <span>{Math.max(user.streak_days || 0, 1)}d</span>
               </div>
               <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-brand-500/10 border border-brand-500/20 text-xs font-semibold text-brand-400">
                 <Zap className="w-3.5 h-3.5 text-brand-400 fill-brand-400/20" />
