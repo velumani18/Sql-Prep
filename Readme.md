@@ -51,7 +51,7 @@ Sql-Prep/
 ### 1. Clone and open the project
 
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/velumani18/Sql-Prep
 cd Sql-Prep
 ```
 

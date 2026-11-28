@@ -106,3 +106,51 @@ If changing storage, keep API contracts stable where possible or update frontend
 - When adding MongoDB user tracking, define clear schemas/indexes for users, question attempts, solved status, and streak calculations.
 - Keep frontend and backend types in sync (`frontend/src/types`, `frontend/src/services/*`, `backend/app/models`, API response shapes).
 - For Windows local dev, prefer PowerShell commands shown above.
+
+
+## Subagent Collaboration
+
+When a task is complex enough to benefit from parallel execution, use specialized subagents where supported.
+
+### Suggested Responsibilities
+
+- **Backend Agent:** FastAPI, APIs, services, repositories and business logic.
+- **Frontend Agent:** React, TypeScript, UI components and API integration.
+- **Database Agent:** PostgreSQL, MongoDB, schemas, migrations and persistence.
+- **Testing Agent:** Pytest, Vitest, integration tests and regression testing.
+
+### Main Agent Responsibilities
+
+1. Understand the complete task and inspect the relevant code.
+2. Break the task into independent subtasks.
+3. Delegate suitable subtasks to specialized subagents.
+4. Run independent tasks in parallel whenever possible.
+5. Coordinate shared API contracts and dependencies.
+6. Review all subagent changes.
+7. Resolve integration issues and merge implementations.
+8. Run relevant tests before declaring completion.
+9. Provide a summary of changes, test results and remaining issues.
+
+### Collaboration Guidelines
+
+- Avoid multiple agents modifying the same files simultaneously.
+- Assign clear file ownership before delegation.
+- Share API contracts before parallel frontend/backend implementation.
+- Database changes must be communicated to the backend agent.
+- Frontend changes must remain consistent with backend API contracts.
+- Testing should cover the integrated implementation, not just individual components.
+- Do not delegate trivial tasks unnecessarily.
+- Do not introduce unnecessary abstractions or over-engineer solutions.
+- Preserve existing functionality unless the task explicitly requires changes.
+- Never assume a subagent's work is correct without reviewing it.
+- If parallel execution is not supported, complete tasks sequentially.
+
+### Completion Requirements
+
+Before reporting a task as complete:
+
+- Review all modified files.
+- Verify frontend and backend compatibility.
+- Run relevant automated tests.
+- Check for regressions.
+- Report completed work, tests performed and any outstanding issues.
