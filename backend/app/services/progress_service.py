@@ -93,7 +93,7 @@ class UserProfileDTO(BaseModel):
     id: str
     name: str
     email: str
-    avatar_url: str
+    avatar_url: Optional[str] = None
     streak_days: int
     longest_streak: int
     xp: int
@@ -102,6 +102,10 @@ class UserProfileDTO(BaseModel):
     next_rank_xp: int
     rank_progress_percentage: int
     last_active: Optional[str] = None
+    created_at: Optional[str] = None
+    updated_at: Optional[str] = None
+    solved_questions_count: int = 0
+    attended_questions_count: int = 0
 
 
 class SubmissionRecordDTO(BaseModel):
@@ -243,43 +247,24 @@ class ProgressService:
 
         return "SQL Architect", 5, 5000, 100
 
-    def get_or_create_user(self, db: Session, user_id: str = "usr-demo") -> User:
+    def get_user(self, db: Session, user_id: str) -> User:
         user = db.query(User).filter(User.id == user_id).first()
         if not user:
-            today_str = date.today().isoformat()
-            user = User(
-                id=user_id,
-                email="alex.dev@sqlforge.dev",
-                name="Alex Developer",
-                xp=0,
-                streak_days=1,
-                longest_streak=1,
-                last_activity_date=today_str,
-                level_title="SQL Apprentice",
-            )
-            db.add(user)
-            db.commit()
-            db.refresh(user)
+            raise ValueError(f"User '{user_id}' not found.")
         return user
 
-    def authenticate_demo(
-        self, email: str = "alex.dev@sqlforge.dev", name: str = "Alex Developer", user_id: str = "usr-demo"
-    ) -> UserProfileDTO:
-        with SessionLocal() as db:
-            user = self.get_or_create_user(db, user_id)
-            user.email = email
-            user.name = name
-            user.updated_at = utcnow()
-            db.commit()
-            return self._build_user_dto(user)
-
-    def _build_user_dto(self, user: User) -> UserProfileDTO:
+    def to_user_profile_dto(self, user: User, db: Optional[Session] = None) -> UserProfileDTO:
         rank_title, rank_level, next_xp, rank_pct = self._get_rank_info(user.xp)
+        solved = 0
+        attended = 0
+        if db is not None:
+            solved = db.query(func.count(UserQuestionStatus.id)).filter(UserQuestionStatus.user_id == user.id, UserQuestionStatus.is_solved == True).scalar() or 0
+            attended = db.query(func.count(UserQuestionStatus.id)).filter(UserQuestionStatus.user_id == user.id).scalar() or 0
         return UserProfileDTO(
             id=user.id,
             name=user.name,
             email=user.email,
-            avatar_url=user.avatar_url or "",
+            avatar_url=user.avatar_url,
             streak_days=user.streak_days,
             longest_streak=user.longest_streak,
             xp=user.xp,
@@ -287,13 +272,17 @@ class ProgressService:
             rank_level=rank_level,
             next_rank_xp=next_xp,
             rank_progress_percentage=rank_pct,
-            last_active=user.updated_at.isoformat() if user.updated_at else None,
+            last_active=user.last_activity_date,
+            created_at=user.created_at.isoformat() if user.created_at else None,
+            updated_at=user.updated_at.isoformat() if user.updated_at else None,
+            solved_questions_count=int(solved),
+            attended_questions_count=int(attended),
         )
 
-    def get_current_user_dto(self, user_id: str = "usr-demo") -> UserProfileDTO:
+    def get_current_user_dto(self, user_id: str) -> UserProfileDTO:
         with SessionLocal() as db:
-            user = self.get_or_create_user(db, user_id)
-            return self._build_user_dto(user)
+            user = self.get_user(db, user_id)
+            return self.to_user_profile_dto(user, db)
 
     def _update_streak(self, db: Session, user: User) -> None:
         """Maintains daily streak based on calendar date difference."""
@@ -343,7 +332,7 @@ class ProgressService:
                     )
                     db.add(new_badge)
 
-    def is_question_solved(self, question_id: str, user_id: str = "usr-demo") -> bool:
+    def is_question_solved(self, question_id: str, user_id: str) -> bool:
         with SessionLocal() as db:
             status = (
                 db.query(UserQuestionStatus)
@@ -352,7 +341,7 @@ class ProgressService:
             )
             return status.is_solved if status else False
 
-    def is_topic_completed(self, topic_slug: str, user_id: str = "usr-demo") -> bool:
+    def is_topic_completed(self, topic_slug: str, user_id: str) -> bool:
         with SessionLocal() as db:
             prog = (
                 db.query(UserTopicProgress)
@@ -361,13 +350,13 @@ class ProgressService:
             )
             return prog.is_completed if prog else False
 
-    def mark_topic_completed(self, topic_slug: str, user_id: str = "usr-demo") -> Tuple[bool, int]:
+    def mark_topic_completed(self, topic_slug: str, user_id: str) -> Tuple[bool, int]:
         """
         Marks topic completed. Awards +100 XP and topic badge on first completion.
         Returns (newly_completed, xp_awarded).
         """
         with SessionLocal() as db:
-            user = self.get_or_create_user(db, user_id)
+            user = self.get_user(db, user_id)
             self._update_streak(db, user)
 
             prog = (
@@ -422,6 +411,7 @@ class ProgressService:
 
     def record_submission(
         self,
+        user_id: str,
         question_id: str,
         question_title: str,
         database_id: str,
@@ -433,7 +423,6 @@ class ProgressService:
         error_message: Optional[str] = None,
         difficulty: str = "easy",
         topic_slug: Optional[str] = None,
-        user_id: str = "usr-demo",
     ) -> Tuple[SubmissionRecordDTO, int, bool]:
         """
         Records submission and applies anti-exploit XP rules:
@@ -442,7 +431,7 @@ class ProgressService:
         Returns: (SubmissionRecordDTO, xp_awarded, is_first_solve).
         """
         with SessionLocal() as db:
-            user = self.get_or_create_user(db, user_id)
+            user = self.get_user(db, user_id)
             self._update_streak(db, user)
 
             # Check existing question status
@@ -542,7 +531,7 @@ class ProgressService:
 
             return sub_dto, xp_awarded, is_first_solve
 
-    def get_recent_submissions(self, limit: int = 20, user_id: str = "usr-demo") -> List[SubmissionRecordDTO]:
+    def get_recent_submissions(self, user_id: str, limit: int = 20) -> List[SubmissionRecordDTO]:
         with SessionLocal() as db:
             subs = (
                 db.query(Submission)
@@ -572,7 +561,7 @@ class ProgressService:
                 for s in subs
             ]
 
-    def get_earned_badges(self, user_id: str = "usr-demo") -> List[BadgeDTO]:
+    def get_earned_badges(self, user_id: str) -> List[BadgeDTO]:
         with SessionLocal() as db:
             badges = db.query(Badge).filter(Badge.user_id == user_id).order_by(desc(Badge.earned_at)).all()
             return [
@@ -621,14 +610,14 @@ class ProgressService:
 
     def get_progress_summary(
         self,
+        user_id: str,
         total_questions: int,
         questions_by_difficulty: Dict[str, List[str]],
-        curriculum_levels: List[Dict],
-        user_id: str = "usr-demo",
+        curriculum_levels: List[Dict[str, Any]],
     ) -> ProgressSummaryDTO:
         with SessionLocal() as db:
-            user = self.get_or_create_user(db, user_id)
-            user_dto = self._build_user_dto(user)
+            user = self.get_user(db, user_id)
+            user_dto = self.to_user_profile_dto(user, db)
 
             # Solved & attempted question statuses
             all_statuses = db.query(UserQuestionStatus).filter(UserQuestionStatus.user_id == user_id).all()
@@ -926,20 +915,16 @@ class ProgressService:
                 weekly_activity=weekly_act,
             )
 
-    def reset_progress(self, user_id: str = "usr-demo") -> None:
-        """Resets user progress to initial demo baseline."""
+    def reset_progress(self, user_id: str) -> None:
+        """Resets progress data for the authenticated user."""
         with SessionLocal() as db:
+            self.get_user(db, user_id)
             db.query(Submission).filter(Submission.user_id == user_id).delete()
             db.query(UserQuestionStatus).filter(UserQuestionStatus.user_id == user_id).delete()
             db.query(UserTopicProgress).filter(UserTopicProgress.user_id == user_id).delete()
             db.query(Badge).filter(Badge.user_id == user_id).delete()
             db.query(LevelMilestone).filter(LevelMilestone.user_id == user_id).delete()
-            db.query(User).filter(User.id == user_id).delete()
             db.commit()
-
-            # Re-seed baseline demo state
-            from app.db.session import seed_demo_data_if_empty
-            seed_demo_data_if_empty(db)
 
 
 progress_service = ProgressService()

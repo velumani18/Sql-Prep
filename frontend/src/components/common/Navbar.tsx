@@ -1,35 +1,38 @@
-import React, { useState, useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
-  Terminal,
-  Flame,
-  Zap,
   BookOpen,
-  Code2,
   Briefcase,
-  LayoutDashboard,
-  Menu,
-  X,
+  Code2,
   Database,
+  Flame,
+  LayoutDashboard,
+  LogIn,
+  LogOut,
+  Menu,
+  Terminal,
+  UserPlus,
+  X,
+  Zap,
 } from 'lucide-react';
 import { authService, User } from '../../services/authService';
 
 export const Navbar: React.FC = () => {
   const location = useLocation();
+  const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [user, setUser] = useState<User>({
-    id: 'usr-demo',
-    name: 'Alex Developer',
-    email: 'alex.dev@sqlforge.dev',
-    avatar_url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop&crop=faces',
-    streak_days: 5,
-    xp: 850,
-    level_title: 'SQL Practitioner',
-  });
+  const [user, setUser] = useState<User | null>(authService.getCachedUser());
 
   useEffect(() => {
-    authService.getCurrentUser().then(setUser).catch(() => {});
+    authService.getCurrentUser().then(setUser).catch(() => setUser(null));
   }, [location.pathname]);
+
+  const handleLogout = async () => {
+    await authService.logout();
+    setUser(null);
+    setMobileMenuOpen(false);
+    navigate('/login');
+  };
 
   const navLinks = [
     { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
@@ -87,48 +90,44 @@ export const Navbar: React.FC = () => {
         </div>
 
         {/* Right Action Icons & User Profile */}
-        <div className="hidden sm:flex items-center gap-4">
-          {/* Active Engine Badge */}
+        <div className="hidden sm:flex items-center gap-3">
           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-dark-900 border border-dark-800 text-xs text-dark-300 font-mono">
             <Database className="w-3.5 h-3.5 text-brand-400" />
-            <span>SQLite 3.49 Sandbox</span>
+            <span>SQLite Sandbox</span>
           </div>
 
-          {/* User Streak */}
-          <div 
-            title={`${user.streak_days} day learning streak!`}
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-500/10 border border-amber-500/20 text-xs font-semibold text-amber-400"
-          >
-            <Flame className="w-4 h-4 text-amber-400 fill-amber-400/20" />
-            <span>{user.streak_days}d Streak</span>
-          </div>
-
-          {/* XP Points */}
-          <div 
-            title="Total Earned Experience Points"
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-brand-500/10 border border-brand-500/20 text-xs font-semibold text-brand-400"
-          >
-            <Zap className="w-3.5 h-3.5 text-brand-400 fill-brand-400/20" />
-            <span>{user.xp} XP</span>
-          </div>
-
-          {/* User Avatar */}
-          <Link
-            to="/dashboard"
-            className="flex items-center gap-2 pl-2 border-l border-dark-800 hover:opacity-90 transition-opacity"
-          >
-            <div className="relative">
-              <img
-                src={user.avatar_url}
-                alt={user.name}
-                className="w-8 h-8 rounded-full object-cover ring-2 ring-brand-500/30"
-              />
-              <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-dark-950" />
-            </div>
-            <span className="text-sm font-medium text-dark-200 hidden lg:inline-block">
-              {user.name.split(' ')[0]}
-            </span>
-          </Link>
+          {user ? (
+            <>
+              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-500/10 border border-amber-500/20 text-xs font-semibold text-amber-400">
+                <Flame className="w-4 h-4 text-amber-400 fill-amber-400/20" />
+                <span>{user.streak_days}d</span>
+              </div>
+              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-brand-500/10 border border-brand-500/20 text-xs font-semibold text-brand-400">
+                <Zap className="w-3.5 h-3.5 text-brand-400 fill-brand-400/20" />
+                <span>{user.xp} XP</span>
+              </div>
+              <Link to="/dashboard" className="flex items-center gap-2 pl-2 border-l border-dark-800 hover:opacity-90 transition-opacity">
+                <img
+                  src={user.avatar_url || `https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(user.name)}`}
+                  alt={user.name}
+                  className="w-8 h-8 rounded-full object-cover ring-2 ring-brand-500/30 bg-dark-800"
+                />
+                <span className="text-sm font-medium text-dark-200 hidden lg:inline-block">{user.name.split(' ')[0]}</span>
+              </Link>
+              <button onClick={handleLogout} className="p-2 rounded-md text-dark-400 hover:text-white hover:bg-dark-900" title="Log out">
+                <LogOut className="w-4 h-4" />
+              </button>
+            </>
+          ) : (
+            <>
+              <Link to="/login" className="inline-flex items-center gap-2 px-3 py-2 rounded-md text-sm text-dark-200 hover:bg-dark-900">
+                <LogIn className="w-4 h-4" /> Log in
+              </Link>
+              <Link to="/signup" className="inline-flex items-center gap-2 px-3 py-2 rounded-md text-sm font-semibold bg-brand-500 text-dark-950 hover:bg-brand-400">
+                <UserPlus className="w-4 h-4" /> Sign up
+              </Link>
+            </>
+          )}
         </div>
 
         {/* Mobile menu trigger */}
@@ -167,6 +166,22 @@ export const Navbar: React.FC = () => {
               );
             })}
           </nav>
+          <div className="pt-2 border-t border-dark-800 flex flex-col gap-2">
+            {user ? (
+              <button onClick={handleLogout} className="flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm text-dark-300 hover:bg-dark-900 hover:text-white">
+                <LogOut className="w-4 h-4" /> Log out
+              </button>
+            ) : (
+              <>
+                <Link to="/login" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm text-dark-300 hover:bg-dark-900 hover:text-white">
+                  <LogIn className="w-4 h-4" /> Log in
+                </Link>
+                <Link to="/signup" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm bg-brand-500 text-dark-950 font-semibold">
+                  <UserPlus className="w-4 h-4" /> Sign up
+                </Link>
+              </>
+            )}
+          </div>
         </div>
       )}
     </header>

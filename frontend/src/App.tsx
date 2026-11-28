@@ -8,6 +8,7 @@ import { RoadmapPage } from './pages/RoadmapPage';
 import { LessonPage } from './pages/LessonPage';
 import { WorkspacePage } from './pages/WorkspacePage';
 import { InterviewPage } from './pages/InterviewPage';
+import { AuthPage } from './pages/AuthPage';
 
 const AppContent: React.FC = () => {
   const location = useLocation();
@@ -19,6 +20,8 @@ const AppContent: React.FC = () => {
       <main className="flex-1">
         <Routes>
           <Route path="/" element={<LandingPage />} />
+          <Route path="/login" element={<AuthPage />} />
+          <Route path="/signup" element={<AuthPage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/curriculum" element={<RoadmapPage />} />
           <Route path="/topic/:topicSlug" element={<LessonPage />} />
@@ -27,7 +30,6 @@ const AppContent: React.FC = () => {
           <Route path="/interview" element={<InterviewPage />} />
         </Routes>
       </main>
-      {/* Hide footer on full-screen workspace page */}
       {!isWorkspace && <Footer />}
     </div>
   );
