@@ -4,7 +4,7 @@ export interface UserProfile {
   id: string;
   name: string;
   email: string;
-  avatar_url: string;
+  avatar_url?: string | null;
   streak_days: number;
   longest_streak: number;
   xp: number;
@@ -12,7 +12,11 @@ export interface UserProfile {
   rank_level: number;
   next_rank_xp: number;
   rank_progress_percentage: number;
-  last_active?: string;
+  last_active?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+  solved_questions_count?: number;
+  attended_questions_count?: number;
 }
 
 export interface BadgeInfo {

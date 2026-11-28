@@ -1,7 +1,7 @@
 /**
  * Centralized API client for communicating with the FastAPI backend.
  */
-export const API_BASE_URL = 'http://localhost:8000/api';
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api';
 
 export class ApiError extends Error {
   status: number;
@@ -40,6 +40,10 @@ export async function apiRequest<T>(
         errorData = await response.json();
       } catch {
         errorData = { detail: response.statusText };
+      }
+      if (response.status === 401) {
+        localStorage.removeItem('sqlforge_token');
+        localStorage.removeItem('sqlforge_user');
       }
       const message = errorData?.detail || errorData?.error || `API request failed with status ${response.status}`;
       throw new ApiError(message, response.status, errorData);

@@ -89,9 +89,9 @@ export const DashboardPage: React.FC = () => {
             <div className="flex items-center gap-5">
               <div className="relative">
                 <img
-                  src={user.avatar_url}
+                  src={user.avatar_url || 'https://media.istockphoto.com/id/1337144146/vector/default-avatar-profile-icon-vector.jpg?s=612x612&w=0&k=20&c=BIbFwuv7FxTWvh5S3vB6bkT0Qv8Vn8N5Ffseq84ClGI='}
                   alt={user.name}
-                  className="w-16 h-16 rounded-full object-cover ring-4 ring-brand-500/20"
+                  className="w-16 h-16 rounded-full object-cover ring-4 ring-brand-500/20 bg-dark-800"
                 />
                 <div className="absolute -bottom-1 -right-1 p-1 rounded-full bg-dark-900 border border-dark-700">
                   <Flame className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
@@ -106,6 +106,9 @@ export const DashboardPage: React.FC = () => {
                     {user.level_title}
                   </span>
                 </div>
+                <p className="text-xs text-dark-400">
+                  {user.email} • Joined {user.created_at ? new Date(user.created_at).toLocaleDateString() : '—'} • Updated {user.updated_at ? new Date(user.updated_at).toLocaleDateString() : '—'}
+                </p>
                 <p className="text-xs text-dark-400">
                   Current Rank: <span className="text-dark-200 font-semibold">Tier {user.rank_level}</span> • Progress to Next Rank: <span className="text-brand-400 font-mono">{user.xp} / {user.next_rank_xp} XP</span> ({user.rank_progress_percentage}%)
                 </p>

@@ -1,4 +1,6 @@
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
+from app.auth import get_current_user
+from app.db.models import User
 from app.engine.db_manager import db_manager
 from app.engine.evaluator import query_evaluator
 from app.engine.types import QueryResult, SubmissionResult
@@ -27,7 +29,7 @@ def execute_query(payload: ExecuteRequest) -> QueryResult:
 
 
 @router.post("/submit", response_model=SubmissionResult)
-def submit_query(payload: SubmitRequest) -> SubmissionResult:
+def submit_query(payload: SubmitRequest, current_user: User = Depends(get_current_user)) -> SubmissionResult:
     """
     Evaluates a user query against all visible and hidden test datasets for the exercise.
     Validates output semantically (handling ordering, multiset comparison, NULLs, and floats).
@@ -49,6 +51,7 @@ def submit_query(payload: SubmitRequest) -> SubmissionResult:
     # Record submission in progress tracker with anti-exploit XP rules
     topic_slug = getattr(question, "topic_slug", None) or getattr(question, "topic", None)
     sub_record, xp_awarded, is_first_solve = progress_service.record_submission(
+        user_id=current_user.id,
         question_id=question.id,
         question_title=question.title,
         database_id=question.database_id,

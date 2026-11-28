@@ -1,20 +1,25 @@
-from typing import Any, Dict, Optional
-from fastapi import APIRouter, HTTPException, status
-from pydantic import BaseModel
-from app.services.progress_service import progress_service, UserProfileDTO
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, EmailStr, Field
+from sqlalchemy.orm import Session
+
+from app.auth import create_access_token, get_current_user
+from app.db.models import User
+from app.db.session import get_db
+from app.services.progress_service import UserProfileDTO, progress_service
+from app.services.user_service import authenticate_user, create_user
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication & User Profiles"])
 
 
 class LoginRequest(BaseModel):
-    email: str
-    password: Optional[str] = "password"
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
 
 
 class SignupRequest(BaseModel):
-    name: str
-    email: str
-    password: Optional[str] = "password"
+    name: str = Field(min_length=2, max_length=100)
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
 
 
 class AuthResponse(BaseModel):
@@ -22,44 +27,32 @@ class AuthResponse(BaseModel):
     user: UserProfileDTO
 
 
-@router.post("/login", response_model=AuthResponse)
-def login(payload: LoginRequest) -> AuthResponse:
-    """Authenticates user and returns session token and profile."""
-    if not payload.email or not payload.email.strip():
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Email address cannot be empty.",
-        )
-    name = payload.email.split("@")[0].replace(".", " ").title()
-    user = progress_service.authenticate_demo(email=payload.email.strip(), name=name)
-    return AuthResponse(token="sqlforge-session-token-demo", user=user)
-
-
 @router.post("/signup", response_model=AuthResponse)
-def signup(payload: SignupRequest) -> AuthResponse:
-    """Registers a new user and returns authenticated session."""
-    if not payload.email or not payload.email.strip():
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Email address cannot be empty.",
-        )
-    if not payload.name or not payload.name.strip():
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Full name cannot be empty.",
-        )
-    user = progress_service.authenticate_demo(email=payload.email.strip(), name=payload.name.strip())
-    return AuthResponse(token="sqlforge-session-token-demo", user=user)
+def signup(payload: SignupRequest, db: Session = Depends(get_db)) -> AuthResponse:
+    name = payload.name.strip()
+    if not name:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Name is required.")
+    user = create_user(db, name=name, email=str(payload.email), password=payload.password)
+    token = create_access_token(user.id)
+    profile = progress_service.to_user_profile_dto(user, db)
+    return AuthResponse(token=token, user=profile)
+
+
+@router.post("/login", response_model=AuthResponse)
+def login(payload: LoginRequest, db: Session = Depends(get_db)) -> AuthResponse:
+    user = authenticate_user(db, email=str(payload.email), password=payload.password)
+    token = create_access_token(user.id)
+    profile = progress_service.to_user_profile_dto(user, db)
+    return AuthResponse(token=token, user=profile)
 
 
 @router.post("/logout")
-def logout() -> Dict[str, str]:
-    """Terminates active session."""
+def logout() -> dict[str, str]:
     return {"message": "Successfully logged out."}
 
 
 @router.get("/me", response_model=UserProfileDTO)
-def get_current_user() -> UserProfileDTO:
-    """Retrieves authenticated user profile with streak, XP, and rank title."""
-    return progress_service.get_current_user_dto()
-
+def me(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> UserProfileDTO:
+    # refresh computed counts
+    user = db.query(User).filter(User.id == current_user.id).first() or current_user
+    return progress_service.to_user_profile_dto(user, db)

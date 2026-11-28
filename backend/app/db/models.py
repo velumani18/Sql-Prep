@@ -24,16 +24,14 @@ def utcnow() -> datetime:
 class User(Base):
     __tablename__ = "users"
 
-    id = Column(String(50), primary_key=True, default="usr-demo")
+    id = Column(String(50), primary_key=True)
     email = Column(String(255), unique=True, nullable=False, index=True)
-    name = Column(String(100), nullable=False, default="Alex Developer")
-    avatar_url = Column(
-        Text,
-        default="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop&crop=faces",
-    )
+    name = Column(String(100), nullable=False)
+    password_hash = Column(Text, nullable=False)
+    avatar_url = Column(Text, nullable=True)
     xp = Column(Integer, default=0, nullable=False)
-    streak_days = Column(Integer, default=1, nullable=False)
-    longest_streak = Column(Integer, default=1, nullable=False)
+    streak_days = Column(Integer, default=0, nullable=False)
+    longest_streak = Column(Integer, default=0, nullable=False)
     last_activity_date = Column(String(20), nullable=True)  # YYYY-MM-DD
     level_title = Column(String(100), default="SQL Apprentice", nullable=False)
     created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)

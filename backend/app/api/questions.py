@@ -1,5 +1,8 @@
 from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from typing import Optional
+from app.auth import get_optional_current_user
+from app.db.models import User
 from app.question_bank.registry import question_bank_registry
 from app.repositories.question_repo import question_repo
 from app.services.progress_service import progress_service
@@ -9,6 +12,7 @@ router = APIRouter(prefix="/api/questions", tags=["Practice Questions & Bank"])
 
 @router.get("", response_model=Dict[str, Any])
 def list_questions(
+    current_user: Optional[User] = Depends(get_optional_current_user),
     topic_id: Optional[str] = Query(default=None),
     difficulty: Optional[str] = Query(default=None),
     database_id: Optional[str] = Query(default=None),
@@ -54,7 +58,7 @@ def list_questions(
 
     results = []
     for q in paginated:
-        is_solved = progress_service.is_question_solved(q.id)
+        is_solved = progress_service.is_question_solved(q.id, current_user.id) if current_user else False
         results.append({
             "id": q.id,
             "slug": q.slug,
@@ -78,7 +82,7 @@ def list_questions(
 
 
 @router.get("/{question_id}", response_model=Dict[str, Any])
-def get_question(question_id: str) -> Dict[str, Any]:
+def get_question(question_id: str, current_user: Optional[User] = Depends(get_optional_current_user)) -> Dict[str, Any]:
     """
     Returns complete rich question workspace payload: description, database ID,
     relevant tables, schemas, sample input data, expected output, public test cases, hints, and explanations.
@@ -102,7 +106,7 @@ def get_question(question_id: str) -> Dict[str, Any]:
             "starter_code": legacy_q.starter_code,
             "order_matters": legacy_q.order_matters,
             "check_column_names": legacy_q.check_column_names,
-            "is_solved": progress_service.is_question_solved(legacy_q.id),
+            "is_solved": progress_service.is_question_solved(legacy_q.id, current_user.id) if current_user else False,
             "test_cases": [
                 {
                     "id": tc.id,
@@ -147,7 +151,7 @@ def get_question(question_id: str) -> Dict[str, Any]:
         "related_concepts": bank_q.related_concepts,
         "order_matters": bank_q.order_matters,
         "check_column_names": bank_q.check_column_names,
-        "is_solved": progress_service.is_question_solved(bank_q.id),
+        "is_solved": progress_service.is_question_solved(bank_q.id, current_user.id) if current_user else False,
         "test_cases": sanitized_test_cases,
     }
 

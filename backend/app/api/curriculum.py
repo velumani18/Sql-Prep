@@ -1,5 +1,8 @@
 from typing import Any, Dict, List
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
+from typing import Optional
+from app.auth import get_current_user, get_optional_current_user
+from app.db.models import User
 from app.curriculum.repository import curriculum_repo
 from app.services.progress_service import progress_service
 
@@ -7,7 +10,7 @@ router = APIRouter(prefix="/api/curriculum", tags=["Curriculum & Topics"])
 
 
 @router.get("/levels", response_model=List[Dict[str, Any]])
-def get_curriculum_levels() -> List[Dict[str, Any]]:
+def get_curriculum_levels(current_user: Optional[User] = Depends(get_optional_current_user)) -> List[Dict[str, Any]]:
     """Returns all 6 curriculum levels with topics and completion indicators."""
     levels = curriculum_repo.get_levels()
     results = []
@@ -16,7 +19,7 @@ def get_curriculum_levels() -> List[Dict[str, Any]]:
         topics_data = []
         completed_in_level = 0
         for topic in lvl.topics:
-            is_completed = progress_service.is_topic_completed(topic.slug)
+            is_completed = progress_service.is_topic_completed(topic.slug, current_user.id) if current_user else False
             if is_completed:
                 completed_in_level += 1
             topics_data.append({
@@ -62,7 +65,7 @@ def get_level(level_number: int) -> Dict[str, Any]:
 
 
 @router.get("/topics/{topic_slug}", response_model=Dict[str, Any])
-def get_topic_lesson(topic_slug: str) -> Dict[str, Any]:
+def get_topic_lesson(topic_slug: str, current_user: Optional[User] = Depends(get_optional_current_user)) -> Dict[str, Any]:
     """Retrieves full pedagogical lesson content, syntax, worked examples, and practice questions."""
     lesson = curriculum_repo.get_topic_by_slug(topic_slug)
     if not lesson:
@@ -72,17 +75,17 @@ def get_topic_lesson(topic_slug: str) -> Dict[str, Any]:
         )
 
     lesson_dict = lesson.model_dump()
-    lesson_dict["is_completed"] = progress_service.is_topic_completed(topic_slug)
+    lesson_dict["is_completed"] = progress_service.is_topic_completed(topic_slug, current_user.id) if current_user else False
 
     # Attach solved status to each practice question
     for q in lesson_dict.get("practice_questions", []):
-        q["is_solved"] = progress_service.is_question_solved(q["id"])
+        q["is_solved"] = progress_service.is_question_solved(q["id"], current_user.id) if current_user else False
 
     return lesson_dict
 
 
 @router.post("/topics/{topic_slug}/complete")
-def complete_topic(topic_slug: str) -> Dict[str, Any]:
+def complete_topic(topic_slug: str, current_user: User = Depends(get_current_user)) -> Dict[str, Any]:
     """Marks a curriculum topic lesson as completed and awards 100 XP."""
     lesson = curriculum_repo.get_topic_by_slug(topic_slug)
     if not lesson:
@@ -91,8 +94,8 @@ def complete_topic(topic_slug: str) -> Dict[str, Any]:
             detail=f"Topic '{topic_slug}' not found.",
         )
 
-    newly_completed, xp_gain = progress_service.mark_topic_completed(topic_slug)
-    user = progress_service.get_current_user_dto()
+    newly_completed, xp_gain = progress_service.mark_topic_completed(topic_slug, current_user.id)
+    user = progress_service.to_user_profile_dto(current_user)
     return {
         "success": True,
         "topic_slug": topic_slug,
