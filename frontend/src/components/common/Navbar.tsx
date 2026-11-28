@@ -4,7 +4,6 @@ import {
   BookOpen,
   Briefcase,
   Code2,
-  Database,
   Flame,
   LayoutDashboard,
   LogIn,
@@ -91,11 +90,6 @@ export const Navbar: React.FC = () => {
 
         {/* Right Action Icons & User Profile */}
         <div className="hidden sm:flex items-center gap-3">
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-dark-900 border border-dark-800 text-xs text-dark-300 font-mono">
-            <Database className="w-3.5 h-3.5 text-brand-400" />
-            <span>SQLite Sandbox</span>
-          </div>
-
           {user ? (
             <>
               <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-500/10 border border-amber-500/20 text-xs font-semibold text-amber-400">
