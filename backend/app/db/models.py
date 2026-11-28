@@ -30,8 +30,8 @@ class User(Base):
     password_hash = Column(Text, nullable=False)
     avatar_url = Column(Text, nullable=True)
     xp = Column(Integer, default=0, nullable=False)
-    streak_days = Column(Integer, default=0, nullable=False)
-    longest_streak = Column(Integer, default=0, nullable=False)
+    streak_days = Column(Integer, default=1, nullable=False)
+    longest_streak = Column(Integer, default=1, nullable=False)
     last_activity_date = Column(String(20), nullable=True)  # YYYY-MM-DD
     level_title = Column(String(100), default="SQL Apprentice", nullable=False)
     created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
