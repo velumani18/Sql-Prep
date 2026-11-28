@@ -27,8 +27,8 @@ export async function executeQueryMock(
 ): Promise<QueryExecutionResult> {
   const endpoint = isSubmit ? '/sql/submit' : '/sql/execute';
   const body = isSubmit
-    ? { question_id: question.id, sql, mode: 'READ_ONLY' }
-    : { database_id: question.databaseId, sql, mode: 'READ_ONLY' };
+    ? { question_id: question.id, sql, mode: 'read_only' }
+    : { database_id: question.databaseId, sql, mode: 'read_only' };
 
   try {
     const data = await apiRequest<any>(endpoint, {
