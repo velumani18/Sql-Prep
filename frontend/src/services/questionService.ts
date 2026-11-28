@@ -1,80 +1,99 @@
 import { apiRequest } from './apiClient';
-import { QuestionDetail, SyntheticDatabase, TableDefinition } from '../types';
-import { mockQuestionDetail, mockDatabases, mockInterviewQuestions, InterviewQuestionItem } from './mockData';
+import { QuestionDetail, SyntheticDatabase } from '../types';
+import { mockDatabases, InterviewQuestionItem } from './mockData';
+
+export interface QuestionListItem {
+  id: string;
+  slug: string;
+  title: string;
+  topic_id: string;
+  topic: string;
+  difficulty: 'easy' | 'medium' | 'hard';
+  database_id: string;
+  relevant_tables: string[];
+  is_solved: boolean;
+  is_interview: boolean;
+  acceptance_rate: number;
+  company_tags: string[];
+}
 
 export async function getQuestionList(filters?: {
   topic_id?: string;
   difficulty?: string;
   database_id?: string;
   search?: string;
-}): Promise<any[]> {
-  try {
-    const params = new URLSearchParams();
-    if (filters?.topic_id) params.append('topic_id', filters.topic_id);
-    if (filters?.difficulty) params.append('difficulty', filters.difficulty);
-    if (filters?.database_id) params.append('database_id', filters.database_id);
-    if (filters?.search) params.append('search', filters.search);
+  interview_only?: boolean;
+}): Promise<QuestionListItem[]> {
+  const params = new URLSearchParams();
+  if (filters?.topic_id) params.append('topic_id', filters.topic_id);
+  if (filters?.difficulty) params.append('difficulty', filters.difficulty);
+  if (filters?.database_id) params.append('database_id', filters.database_id);
+  if (filters?.search) params.append('search', filters.search);
+  if (filters?.interview_only) params.append('interview_only', 'true');
 
-    const queryString = params.toString() ? `?${params.toString()}` : '';
-    const res = await apiRequest<{ total: number; questions: any[] }>(`/questions${queryString}`);
-    return res.questions;
-  } catch (err) {
-    console.warn('Failed to fetch questions from backend, falling back to mock data:', err);
-    return mockInterviewQuestions;
-  }
+  const queryString = params.toString() ? `?${params.toString()}` : '';
+  const res = await apiRequest<{ total: number; questions: any[] }>(`/questions${queryString}`);
+  return (res.questions || []).map((q: any) => ({
+    id: q.id,
+    slug: q.slug,
+    title: q.title,
+    topic_id: q.topic_id,
+    topic: q.topic || 'SQL Fundamentals',
+    difficulty: String(q.difficulty || 'easy').toLowerCase() as 'easy' | 'medium' | 'hard',
+    database_id: q.database_id,
+    relevant_tables: q.relevant_tables || [],
+    is_solved: !!q.is_solved,
+    is_interview: !!q.is_interview,
+    acceptance_rate: typeof q.acceptance_rate === 'number' ? q.acceptance_rate : 0,
+    company_tags: Array.isArray(q.company_tags) ? q.company_tags : [],
+  }));
 }
 
 export async function getQuestionBySlug(slugOrId: string): Promise<QuestionDetail> {
-  try {
-    const data = await apiRequest<any>(`/questions/${slugOrId}`);
-    
-    // Map backend BankQuestion / Question payload to QuestionDetail
-    return {
-      id: data.id,
-      slug: data.slug,
-      title: data.title,
-      difficulty: data.difficulty.toLowerCase() as 'easy' | 'medium' | 'hard',
-      topic: data.topic || 'SQL Fundamentals',
-      topicSlug: data.topic_id || 'sql-fundamentals',
-      databaseId: data.database_id,
-      databaseName: data.database_id.replace('db-', '') + '_db',
-      acceptanceRate: data.difficulty === 'easy' ? '85.2%' : data.difficulty === 'medium' ? '64.1%' : '42.8%',
-      prompt: data.prompt,
-      requirements: [
-        'Single valid SQL query statement.',
-        data.order_matters ? 'Strict row ordering required (ORDER BY).' : 'Row ordering does not matter (evaluated via multiset comparison).',
-        data.check_column_names ? 'Output column names and aliases must match specifications.' : 'Output column order will be matched.',
-      ],
-      starterCode: data.starter_code,
-      officialSolution: {
-        sql: '-- Click to reveal solution in official tab',
-        explanation: data.detailed_explanation || 'Reference approach provided in explanations tab.',
-      },
-      hints: data.hints || ['Break down the query into FROM, WHERE, and SELECT clauses.', 'Test table column types in the schema explorer.'],
-      sampleExpectedOutput: {
-        columns: data.expected_output?.columns || ['col1', 'col2'],
-        rows: data.expected_output?.sample_rows || [],
-      },
-      testCases: (data.test_cases || []).map((tc: any) => ({
-        id: tc.id,
-        name: tc.name,
-        description: tc.description,
-        isHidden: tc.is_hidden,
-        expectedColumns: data.expected_output?.columns || [],
-        expectedRows: tc.is_hidden ? [] : (data.expected_output?.sample_rows || []),
-      })),
-    };
-  } catch (err) {
-    console.warn(`Failed to fetch question '${slugOrId}' from backend:`, err);
-    if (slugOrId === mockQuestionDetail.slug || !slugOrId) {
-      return mockQuestionDetail;
-    }
-    return {
-      ...mockQuestionDetail,
-      slug: slugOrId,
-      title: slugOrId.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' '),
-    };
-  }
+  const data = await apiRequest<any>(`/questions/${slugOrId}`);
+
+  return {
+    id: data.id,
+    slug: data.slug,
+    title: data.title,
+    difficulty: String(data.difficulty || 'easy').toLowerCase() as 'easy' | 'medium' | 'hard',
+    topic: data.topic || 'SQL Fundamentals',
+    topicSlug: data.topic_id || 'sql-fundamentals',
+    databaseId: data.database_id,
+    databaseName: String(data.database_id || '').replace('db-', '') + '_db',
+    acceptanceRate:
+      data.difficulty === 'easy' ? '85.2%' : data.difficulty === 'medium' ? '64.1%' : '42.8%',
+    prompt: data.prompt,
+    requirements: [
+      'Single valid SQL query statement.',
+      data.order_matters
+        ? 'Strict row ordering required (ORDER BY).'
+        : 'Row ordering does not matter (evaluated via multiset comparison).',
+      data.check_column_names
+        ? 'Output column names and aliases must match specifications.'
+        : 'Output column order will be matched.',
+    ],
+    starterCode: data.starter_code,
+    officialSolution: {
+      sql: '-- Click to reveal solution in official tab',
+      explanation: data.detailed_explanation || 'Reference approach provided in explanations tab.',
+    },
+    hints: data.hints || [],
+    sampleExpectedOutput: {
+      columns: data.expected_output?.columns || [],
+      rows: data.expected_output?.sample_rows || [],
+    },
+    testCases: (data.test_cases || []).map((tc: any) => ({
+      id: tc.id,
+      name: tc.name,
+      description: tc.description,
+      isHidden: tc.is_hidden,
+      expectedColumns: data.expected_output?.columns || [],
+      expectedRows: tc.is_hidden ? [] : data.expected_output?.sample_rows || [],
+    })),
+    isInterview: !!data.is_interview,
+    isSolved: !!data.is_solved,
+  };
 }
 
 export async function getQuestionSolution(questionId: string): Promise<{
@@ -157,20 +176,16 @@ export async function previewTableData(
 }
 
 export async function getInterviewQuestions(): Promise<InterviewQuestionItem[]> {
-  try {
-    const questions = await getQuestionList();
-    return questions.map((q) => ({
-      id: q.id,
-      slug: q.slug,
-      title: q.title,
-      difficulty: q.difficulty.toLowerCase() as 'easy' | 'medium' | 'hard',
-      topic: q.topic || 'SQL Fundamentals',
-      databaseName: q.database_id.replace('db-', '') + '_db',
-      acceptanceRate: `${q.acceptance_rate}%`,
-      companies: q.company_tags || ['Amazon', 'Google'],
-      isSolved: q.is_solved,
-    }));
-  } catch {
-    return mockInterviewQuestions;
-  }
+  const questions = await getQuestionList({ interview_only: true });
+  return questions.map((q) => ({
+    id: q.id,
+    slug: q.slug,
+    title: q.title,
+    difficulty: q.difficulty,
+    topic: q.topic || 'SQL Fundamentals',
+    databaseName: q.database_id.replace('db-', '') + '_db',
+    acceptanceRate: `${q.acceptance_rate}%`,
+    companies: q.company_tags?.length ? q.company_tags : ['Amazon', 'Google'],
+    isSolved: q.is_solved,
+  }));
 }

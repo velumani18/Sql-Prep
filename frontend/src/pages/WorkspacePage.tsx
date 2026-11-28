@@ -43,6 +43,7 @@ export const WorkspacePage: React.FC = () => {
   const [editorSql, setEditorSql] = useState<string>('');
   const [previewTable, setPreviewTable] = useState<TableDefinition | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Left panel view mode
   const [leftNavMode, setLeftNavMode] = useState<'description' | 'schema' | 'hints' | 'solution' | 'submissions'>('description');
@@ -68,6 +69,7 @@ export const WorkspacePage: React.FC = () => {
     let isMounted = true;
     async function loadWorkspaceData() {
       setIsLoading(true);
+      setLoadError(null);
       setExecutionResult(null);
       setSolutionData(null);
 
@@ -79,17 +81,16 @@ export const WorkspacePage: React.FC = () => {
         setQuestion(qDetail);
         setEditorSql(qDetail.starterCode || '-- Write your query below\nSELECT \n');
 
-        // Fetch database schema
         const dbSchema = await getDatabaseSchema(qDetail.databaseId);
         if (!isMounted) return;
         setActiveDatabase(dbSchema);
 
-        // Fetch question list for navigation
         const list = await getQuestionList();
         if (!isMounted) return;
         setAllQuestionsList(list);
       } catch (err) {
         console.error('Error loading workspace:', err);
+        if (isMounted) setLoadError('Failed to load question. Please make sure the backend is running.');
       } finally {
         if (isMounted) setIsLoading(false);
       }
@@ -198,8 +199,22 @@ export const WorkspacePage: React.FC = () => {
     return (
       <div className="flex items-center justify-center h-[calc(100vh-4rem)] bg-dark-950 text-dark-300">
         <div className="text-center space-y-3">
-          <div className="w-8 h-8 border-2 border-brand-500 border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-sm font-medium text-dark-300">Connecting to SQL sandbox engine...</p>
+          {loadError ? (
+            <>
+              <p className="text-sm font-medium text-rose-400">{loadError}</p>
+              <button
+                onClick={() => window.location.reload()}
+                className="px-3 py-1.5 rounded bg-dark-800 hover:bg-dark-700 text-xs text-white"
+              >
+                Retry
+              </button>
+            </>
+          ) : (
+            <>
+              <div className="w-8 h-8 border-2 border-brand-500 border-t-transparent rounded-full animate-spin mx-auto" />
+              <p className="text-sm font-medium text-dark-300">Connecting to SQL sandbox engine...</p>
+            </>
+          )}
         </div>
       </div>
     );

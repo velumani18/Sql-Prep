@@ -45,4 +45,5 @@ class BankQuestion(BaseModel):
     related_concepts: List[str]
     order_matters: bool = False
     check_column_names: bool = True
+    is_interview: bool = False
     test_cases: List[TestCase] = Field(default_factory=list)

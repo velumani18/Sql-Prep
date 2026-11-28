@@ -120,6 +120,8 @@ export interface QuestionDetail {
     rows: (string | number | null)[][];
   };
   testCases: TestCase[];
+  isInterview?: boolean;
+  isSolved?: boolean;
 }
 
 // Query Execution & Evaluation Types
